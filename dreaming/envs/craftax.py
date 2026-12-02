@@ -25,6 +25,8 @@ NUM_ACTIONS = 17
 OBS_DIM = 1345
 VISIT_CELL = 8
 _INV_LEVELS = 3
+_INV_ITEMS = 12  # Craftax-Classic inventory fields
+NUM_VISIT_KEYS = (64 // VISIT_CELL) ** 2 * _INV_LEVELS**_INV_ITEMS  # `visit_key` is in [0, NUM_VISIT_KEYS)
 
 _ENV = CraftaxClassicSymbolicEnvNoAutoReset()
 

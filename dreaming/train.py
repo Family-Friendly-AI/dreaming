@@ -87,7 +87,7 @@ def _train(cfg: Config, platform: str) -> dict:
             phase=make_dream_phase(cfg, apply_fn(net), dream_tx, env_params),
             ref=fast,
             opt=dream_tx.init(fast),
-            buffer=snapshots.empty(template, E.OBS_DIM, cfg.dream.buffer_size),
+            buffer=snapshots.empty(template, E.OBS_DIM, cfg.dream.buffer_size, cfg.dream.target_depth),
             key=E.stream(root, E.KeyStream.DREAM),
         )
     ts = TrainState(fast=fast, opt=tx.init(fast), wake=wake, key=wake_key, counters=StepCounters(), dreams=dreams)
@@ -140,7 +140,7 @@ def _train(cfg: Config, platform: str) -> dict:
         if ts.dreams is not None:
             d = ts.dreams
             d.key, k = jax.random.split(d.key)
-            ts.fast, d.opt, stats, n_steps = d.phase(ts.fast, d.ref, d.opt, d.buffer, k)
+            ts.fast, d.opt, d.buffer, stats, n_steps = d.phase(ts.fast, d.ref, d.opt, d.buffer, k)
             ts.counters.dream += int(n_steps)
             logger.log({**ts.counters.row(), **{k: float(v) for k, v in stats.items()}, "cycle": cycle})
             record_video()

@@ -61,3 +61,11 @@ def test_gpu_without_gpu_names_the_fix(tmp_path):
         pytest.skip("a GPU is present")
     with pytest.raises(RuntimeError, match="--device cpu"):
         train(tiny(tmp_path, "ppo", device="gpu"))
+
+
+@pytest.mark.parametrize("selection", ["voi", "splitting"])
+def test_archive_allocator_trains_end_to_end(tmp_path, selection):
+    cfg = tiny(tmp_path, "dream", run_name=selection)
+    cfg.dream.selection = selection
+    s = train(cfg)
+    assert s["steps/dream"] > 0 and s["final/episodes"] > 0

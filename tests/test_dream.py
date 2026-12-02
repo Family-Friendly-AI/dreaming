@@ -24,14 +24,13 @@ GAMMA = 0.9
 def _filled_buffer(capacity: int, n_valid: int) -> snapshots.SnapshotBuffer:
     carry = E.reset(jax.random.split(jax.random.key(2), n_valid), PARAMS)
     _, out = E.step(carry, jnp.zeros(n_valid, jnp.int32), jax.random.split(jax.random.key(3), n_valid), PARAMS)
-    cand = snapshots.SnapshotBuffer(
+    cand = snapshots.make_candidates(
         state=carry.state,
         obs=carry.obs,
         next_obs=out.next_obs,
         reward=out.reward,
         done=out.done,
         td=jnp.arange(n_valid, dtype=jnp.float32),
-        valid=jnp.ones(n_valid, bool),
     )
     template = jax.tree_util.tree_map(lambda x: x[0], carry.state)
     return snapshots.insert(snapshots.empty(template, E.OBS_DIM, capacity), cand)
@@ -175,11 +174,12 @@ def test_dream_phase_counts_active_steps_and_compiles_once():
     tx = make_optimizer(cfg.dream.lr, 0.5)
     phase = make_dream_phase(cfg, APPLY, tx, PARAMS)
     buf = _filled_buffer(capacity=16, n_valid=10)
-    fast, opt, stats, steps = phase(FAST, REF, tx.init(FAST), buf, jax.random.key(12))
+    fast, opt, buf, stats, steps = phase(FAST, REF, tx.init(FAST), buf, jax.random.key(12))
     assert int(stats["dream/snapshots"]) == n
     assert 0 < int(steps) <= n * 2 * 2 * (3 + 8)
     assert np.isfinite(float(stats["dream/A_mean"])) and np.isfinite(float(stats["dream/A_se_mean"]))
-    _, _, stats2, _ = phase(fast, REF, opt, _filled_buffer(capacity=16, n_valid=2), jax.random.key(13))
+    assert int(buf.chosen.sum()) == n and int(buf.steps.sum()) == int(steps)
+    _, _, _, stats2, _ = phase(fast, REF, opt, _filled_buffer(capacity=16, n_valid=2), jax.random.key(13))
     assert int(stats2["dream/snapshots"]) == 2
     assert phase._cache_size() == 1  # type: ignore[attr-defined]
 

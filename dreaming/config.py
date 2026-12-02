@@ -7,6 +7,14 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 Method = Literal["ppo", "dream", "random_dream"]
+Selection = Literal[
+    "targeted", "random", "uniform", "count", "uncertainty", "learnability", "dispersion", "epig", "discover",
+    "splitting", "voi",
+]  # fmt: skip
+ARCHIVE_SELECTIONS: tuple[str, ...] = (
+    "uniform", "count", "uncertainty", "learnability", "dispersion", "epig", "discover", "splitting", "voi",
+)  # fmt: skip
+"""Selections that read the snapshot archive through `dreaming.phases.allocate` (milestone 1.2 allocators)."""
 
 
 @dataclass
@@ -34,7 +42,7 @@ class PPOConfig:
 
 @dataclass
 class DreamConfig:
-    selection: Literal["targeted", "random"] = "targeted"
+    selection: Selection = "targeted"  # targeted / random: |TD|-weighted rules; the rest: ARCHIVE_SELECTIONS
     rarity: Literal["both", "surprisal", "kl"] = "both"
     budget_frac: float = 0.3  # dream env steps per cycle / wake_steps_per_cycle
     k_max: int = 3  # rare action repeated k ~ U{1..k_max} times
@@ -53,6 +61,26 @@ class DreamConfig:
     buffer_size: int = 2000
     snapshot_prob: float = 0.05  # fraction of envs captured as snapshots per wake step
     max_snapshots: int | None = None  # cap on snapshots dreamed per cycle
+    # archive allocators (selection in ARCHIVE_SELECTIONS), see dreaming/phases/allocate.py
+    target_depth: int = 9  # prerequisite levels tracked: first stages of the collect_diamond chain (max 9)
+    entry_frac: float = 0.25  # archive share kept for level-entrance states, split evenly over the levels
+    div_penalty: float = 1.0  # per-cell diversity penalty of the greedy batch rules
+    sfl_top_k: int = 256  # learnability: sample uniformly from the top-k states by p(1 - p)
+    disp_tau: float | None = None  # dispersion: skip states whose predicted max - mean return is <= tau
+    ridge_lam: float = 10.0  # dispersion: ridge penalty of the max - mean predictor for unbranched states
+    discover_beta: float = 1.0  # discover: weight of the posterior std of P(target | s)
+    discover_samples: int = 8  # discover: posterior samples of the level-transition probabilities
+    voi_nonmyopic: bool = False  # voi: KG(*) lookahead instead of myopic KG
+    voi_prior_strength: float = 2.0  # voi / discover: pseudo-counts of the pooled per-level prior
+
+    @property
+    def uses_archive(self) -> bool:
+        return self.selection in ARCHIVE_SELECTIONS
+
+    @property
+    def entry_quota(self) -> int:
+        """Entrance states kept per level by `snapshots.insert`."""
+        return max(1, int(self.entry_frac * self.buffer_size / self.target_depth))
 
 
 @dataclass
