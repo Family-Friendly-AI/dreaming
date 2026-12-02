@@ -76,12 +76,12 @@ venv = ".venv"
 root_package = "dreaming"
 
 [[tool.importlinter.contracts]]
-name = "train > state > phases > agent | envs > config"
+name = "train > state > phases > agent | envs | allocators > config"
 type = "layers"
 layers = [
     "dreaming.train",
     "dreaming.state",
     "dreaming.phases",
-    "dreaming.agent | dreaming.envs",
+    "dreaming.agent | dreaming.envs | dreaming.allocators",
     "dreaming.config",
 ]
